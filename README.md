@@ -18,10 +18,10 @@ Every picture on this page was drawn by the site itself.
 
 | Real | Modelled | Invented |
 | --- | --- | --- |
-| Shape of the land, from a 1 m laser survey | House fronts: the footprint, height, roof shape and colour are measured, windows and balconies are generated | The people, their names and their plans |
-| 7,493 buildings where they stand | Trains, ferries and buses run on a schedule close to the real one | Weather, unless you pick **Live** |
-| Every tree the laser saw in the village, 430,000 trees in all with the forests | Snow, leaves, leaf colour and flowers follow the date and the weather of the past days | |
-| Sun, moon and stars for any date and time | | |
+| Shape of the land, from a 1 m laser survey | House fronts: footprint, height, roof shape and roof colour are measured, wall colours, windows and balconies are generated | The people, their names and their plans |
+| 7,493 buildings where they stand | Trains, ferries and buses follow a simplified hourly timetable | The weather, unless you pick **Live** |
+| 16,500 trees around the village, one by one | The other 416,000 trees, placed from forest maps made from the same survey | |
+| Sun, moon and stars for any date and time | Snow, leaves, leaf colour and flowers follow the date and the weather of the past days | |
 | Streets, stairs, paths, rails, piers and boat lines | | |
 
 **Live** sets the clock to now and asks Open-Meteo for the current weather in Hallstatt. Nothing else leaves your browser: no cookies, no tracking.
@@ -45,7 +45,7 @@ It needs WebGL 2 and a reasonably recent computer or phone. Picture quality adap
 
 ## How it works
 
-- **No engine, no server.** A static page built with [three.js](https://threejs.org), TypeScript and Vite. All shaders are written for this scene, because no library covers a surveyed Alpine valley with its light, water and forest in one frame budget.
+- **No server.** A static page built with [three.js](https://threejs.org), TypeScript and Vite. All shaders are written for this scene, because no library covers a surveyed Alpine valley with its light, water and forest in one frame budget.
 - **Light.** Sky, haze and sunlight come from one physical model of the atmosphere, exposed like a camera. Mountains cast shadows across the valley, clouds cast theirs on the slopes, and fog fills it from the lake up.
 - **Forest.** Trees near you are geometry. The others are pictures taken from 64 directions when the page starts, relit every frame.
 - **A clock and nothing else.** Weather, snow cover, trains and every person's position are functions of the time (`src/sim`). That is why time can run at 600× or jump back to last October, and why a link shows two people the same moment.
@@ -74,6 +74,8 @@ npm run dev
 RAW_DIR=/absolute/path/to/raw tools/fetch.sh
 RAW_DIR=/absolute/path/to/raw tools/bake.sh
 ```
+
+The files in the repository were made by running these scripts one at a time. The two shell files only put them in order and have not been run from start to finish.
 
 ## Sources and licences
 
