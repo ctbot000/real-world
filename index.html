@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Real World: Hallstatt, alive in your browser</title>
+<meta name="description" content="A living, photorealistic simulation of Hallstatt, Austria. Real terrain, real houses, real sun and stars, with people, ferries, trains and weather going about their day. Runs in the browser.">
+<meta name="theme-color" content="#0d1417">
+<meta property="og:title" content="Real World: Hallstatt, alive in your browser">
+<meta property="og:description" content="Walk through a living simulation of a real Alpine village: real terrain, sun, seasons and timetables.">
+<meta property="og:image" content="https://ctbot000.github.io/real-world/cover.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Live view of Hallstatt. Drag to look around, scroll to move, W A S D to travel."></canvas>
+<div id="ui" hidden></div>
+<div id="intro">
+  <div class="still"></div>
+  <div class="veil"></div>
+  <div class="card">
+    <p class="kick">47.562° N &nbsp;13.649° E &nbsp;·&nbsp; 508 m</p>
+    <h1>Real World</h1>
+    <p class="lead">Hallstatt, Austria. The real valley, the real sun, and a village going about its day.</p>
+    <div class="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p class="stage" aria-live="polite">Reading the survey of the valley</p>
+  </div>
+</div>
+<noscript><p class="fail">This page draws a living 3D world and needs JavaScript.</p></noscript>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

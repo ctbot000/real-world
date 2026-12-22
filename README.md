@@ -1,0 +1,89 @@
+# Real World
+
+A living copy of Hallstatt, Austria, that runs in your browser. The valley is the surveyed one, the sun and stars stand where they really stand, and a village goes about its day.
+
+**[Open the live site](https://ctbot000.github.io/real-world/)**
+
+[![Hallstatt on a July morning, drawn by the browser](public/cover.jpg)](https://ctbot000.github.io/real-world/)
+
+Every picture on this page was drawn by the site itself.
+
+| | |
+| --- | --- |
+| ![The market square at noon](docs/market.jpg) | ![The regional train arriving at Hallstatt station](docs/station.jpg) |
+| ![The village in February snow](docs/winter.jpg) | ![The slopes in October](docs/autumn.jpg) |
+| ![The village and its lights on the lake](docs/night.jpg) | ![From the World Heritage lookout](docs/heights.jpg) |
+
+## What is real and what is not
+
+| Real | Modelled | Invented |
+| --- | --- | --- |
+| Shape of the land, from a 1 m laser survey | House fronts: the footprint, height, roof shape and colour are measured, windows and balconies are generated | The people, their names and their plans |
+| 7,493 buildings where they stand | Trains, ferries and buses run on a schedule close to the real one | Weather, unless you pick **Live** |
+| Every tree the laser saw in the village, 430,000 trees in all with the forests | Snow, leaves, leaf colour and flowers follow the date and the weather of the past days | |
+| Sun, moon and stars for any date and time | | |
+| Streets, stairs, paths, rails, piers and boat lines | | |
+
+**Live** sets the clock to now and asks Open-Meteo for the current weather in Hallstatt. Nothing else leaves your browser: no cookies, no tracking.
+
+## Getting around
+
+| Input | Does |
+| --- | --- |
+| Drag | Look around |
+| Scroll or pinch | Move towards what you point at |
+| W A S D or arrows, Q and E | Travel, down and up; Shift is faster |
+| Double-click | Go there |
+| Click a person, boat or train | See who or what it is, and follow |
+| The two ribbons | Time of day and day of the year |
+| Space, comma, full stop | Pause, slower, faster |
+| G, F, T, N, P, M, H | Walk, follow somebody, tour, names, photo, sound, hide the controls |
+
+The share button copies a link to the exact view, date and weather.
+
+It needs WebGL 2 and a reasonably recent computer or phone. Picture quality adapts by itself and can be set in the About box.
+
+## How it works
+
+- **No engine, no server.** A static page built with [three.js](https://threejs.org), TypeScript and Vite. All shaders are written for this scene, because no library covers a surveyed Alpine valley with its light, water and forest in one frame budget.
+- **Light.** Sky, haze and sunlight come from one physical model of the atmosphere, exposed like a camera. Mountains cast shadows across the valley, clouds cast theirs on the slopes, and fog fills it from the lake up.
+- **Forest.** Trees near you are geometry. The others are pictures taken from 64 directions when the page starts, relit every frame.
+- **A clock and nothing else.** Weather, snow cover, trains and every person's position are functions of the time (`src/sim`). That is why time can run at 600× or jump back to last October, and why a link shows two people the same moment.
+- **Sound** is synthesised: water, wind, birds of the season, bells, rain and thunder.
+
+```
+src/sim     clock, sun, weather, timetable, street network, people's plans (runs without a browser)
+src         engine, sky, terrain, water, trees, houses, controls
+public/data the valley, 25 MB
+tools       scripts that turn the survey and photographs into public/data
+test        checks of the simulation
+```
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+`npm test` checks the simulation, `npm run build` writes the site to `dist`.
+
+`public/data` is in the repository, so rebuilding it is optional. It needs Python with `tools/requirements.txt`, Node, Chrome and about 2 GB:
+
+```bash
+RAW_DIR=/absolute/path/to/raw tools/fetch.sh
+RAW_DIR=/absolute/path/to/raw tools/bake.sh
+```
+
+## Sources and licences
+
+Code: MIT. Data: [DATA.md](DATA.md) lists every source, file and licence.
+
+- Terrain and surface models: [© BEV](https://data.bev.gv.at), CC BY 4.0, processed
+- Aerial image: [Data source: basemap.at](https://basemap.at), CC BY 4.0, processed
+- Buildings, streets, rails, boats and names: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL
+- Materials: [Poly Haven](https://polyhaven.com), CC0
+- People and animals: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT
+- Live weather: [Open-Meteo](https://open-meteo.com), CC BY 4.0
+
+This is a hobby project, not an official product of the municipality, the railway or the ferry company. Do not plan a trip with its timetable.
