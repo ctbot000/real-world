@@ -2,7 +2,21 @@
 // bloom, automatic exposure, film-like tone curve.
 import { THREE, U, Pass, rt, swap, readback, renderer } from './gfx'
 
+/** Bodies inside the box that `Post.carry` is told about, and limbs of each: where a limb is, how far it reaches, how it lay one picture ago. */
+export const BODIES = 10, LIMBS = 8
+class Moves {
+  at = Array.from({ length: BODIES }, () => new THREE.Vector4()); data = new Float32Array(LIMBS * 4 * BODIES * 4); tex = new THREE.DataTexture(this.data, LIMBS * 4, BODIES, THREE.RGBAFormat, THREE.FloatType)
+  constructor() { this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.needsUpdate = true }
+  private a = new THREE.Matrix3(); private b = new THREE.Matrix3(); private p = new THREE.Vector3(); private q = new THREE.Vector3()
+  /** Limb k of body g: `rest` is its middle in the frame of the two matrices, given as three rows of four numbers. */
+  set(g: number, k: number, rest: THREE.Vector3, r: number, now: Float32Array, was: Float32Array, o: number) {
+    const at = (m: Float32Array, v: THREE.Vector3) => v.set(...[0, 4, 8].map(i => m[o + i] * rest.x + m[o + i + 1] * rest.y + m[o + i + 2] * rest.z + m[o + i + 3]) as [number, number, number]), lin = (m: Float32Array, t: THREE.Matrix3) => t.set(m[o], m[o + 1], m[o + 2], m[o + 4], m[o + 5], m[o + 6], m[o + 8], m[o + 9], m[o + 10]), p = at(now, this.p), q = at(was, this.q), e = lin(was, this.a).multiply(lin(now, this.b).invert()).elements
+    this.data.set([p.x, p.y, p.z, r > 0 ? 1 / (r * r) : 0, e[0], e[3], e[6], q.x, e[1], e[4], e[7], q.y, e[2], e[5], e[8], q.z], (g * LIMBS + k) * 16); return p
+  }
+}
+
 export class Post {
+  moves = new Moves()
   hdr!: THREE.WebGLRenderTarget; copy!: THREE.WebGLRenderTarget; ao!: THREE.WebGLRenderTarget; aoB!: THREE.WebGLRenderTarget; mixd!: THREE.WebGLRenderTarget; hist!: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]; bloom: THREE.WebGLRenderTarget[] = []
   meter = rt(48, 27, { type: THREE.FloatType, filter: THREE.NearestFilter }); buf = new Float32Array(48 * 27 * 4); busy = false
   pAO: Pass; pBlur: Pass; pMix: Pass; pTAA: Pass; pDown: Pass; pUp: Pass; pMeter: Pass; pOut: Pass; pCopy: Pass; reset = true; lastExpo = 1; w = 0; h = 0; W = 0; H = 0
@@ -21,7 +35,11 @@ export class Post {
         else { float d=distance(p,uCam); if(uAO>.5){ vec2 px=1./vec2(textureSize(uA,0)); vec2 s=vec2(0.); float w=0.; for(int i=0;i<4;i++){ vec2 q=vUv+(vec2(i&1,i>>1)*2.-1.)*px*.75; float zz=texture(uD,q).r; float e=abs(distance(worldAt(q,zz),uCam)-d); float a=1./(1e-3+e/(d*.01+.05)); s+=texture(uA,q).rg*a; w+=a; } s/=w; col*=mix(1.,s.x,c.a)*mix(1.,s.y,(1.-c.a)*step(c.a,.9999)); }
           col=applyFog(col,vUv,p); float m=smoothstep(kd.g*.97,max(kd.r,kd.g*1.02)*1.08,d); col=col*mix(1.,k.a,m)+k.rgb*m; }
         o=vec4(max(col,vec3(0.)),1.); }`, { ...L('uC'), ...L('uD'), ...L('uA'), ...L('uK0'), ...L('uK1'), uAO: { value: 1 } })
-    this.pTAA = new Pass(`uniform sampler2D uC,uD,uH; uniform mat4 uInvU; uniform vec2 uJ,uIn; uniform float uK,uRat; out vec4 o;
+    this.pTAA = new Pass(`#define GRP ${BODIES}
+      #define LMB ${LIMBS}
+      uniform sampler2D uC,uD,uH; uniform mat4 uInvU,uObjI,uObjP; uniform vec3 uObjA,uObjB; uniform vec2 uJ,uIn; uniform float uK,uRat,uObj; uniform highp sampler2D uMov; uniform vec4 uGrp[GRP]; out vec4 o;
+      // a point of something that moves by itself: which body it belongs to, then which limb, then where that limb was one picture ago
+      vec3 before(vec3 p,vec3 w){ float b=1.; int g=-1,k=-1; for(int i=0;i<GRP;i++){ vec3 d=p-uGrp[i].xyz; float e=dot(d,d)*uGrp[i].w; if(uGrp[i].w>0.&&e<b){ b=e; g=i; } } if(g<0) return w; vec3 u=p; b=1.; for(int i=0;i<LMB;i++){ vec4 a=texelFetch(uMov,ivec2(i*4,g),0); vec3 d=p-a.xyz; float e=dot(d,d)*a.w; if(a.w>0.&&e<b){ b=e; k=i*4; u=d; } } if(k<0) return w; vec4 q=vec4(u,1.); return vec3(dot(texelFetch(uMov,ivec2(k+1,g),0),q),dot(texelFetch(uMov,ivec2(k+2,g),0),q),dot(texelFetch(uMov,ivec2(k+3,g),0),q)); }
       vec3 yc(vec3 c){ return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0,-.5)),dot(c,vec3(-.25,.5,-.25))); } vec3 rg(vec3 c){ float t=c.x-c.z; return vec3(t+c.y,c.x+c.z,t-c.y); } vec3 tm(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); } vec3 it(vec3 c){ return c/max(1e-4,1.-max(c.r,max(c.g,c.b))); }
       vec3 cr(vec2 uv){ vec2 sz=vec2(textureSize(uH,0)),p=uv*sz,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,a=(c-1.)/sz,b=(c+w2/w)/sz,d=(c+2.)/sz; vec3 r=texture(uH,vec2(b.x,a.y)).rgb*(w.x*w0.y)+texture(uH,vec2(a.x,b.y)).rgb*(w0.x*w.y)+texture(uH,b).rgb*(w.x*w.y)+texture(uH,vec2(d.x,b.y)).rgb*(w3.x*w.y)+texture(uH,vec2(b.x,d.y)).rgb*(w.x*w3.y); return max(r/(w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y),0.); }
       void main(){ vec2 ip=vUv*uIn,b=floor(ip); vec3 m1=vec3(0.),m2=vec3(0.),s=vec3(0.); float w=0.,conf=0.,zc=isSky(0.)?0.:1.; vec2 zu=vUv; vec3 mn=vec3(1e9),mx=vec3(-1e9);
@@ -32,8 +50,8 @@ export class Post {
           if(z<zc){ zc=z; zu=(vec2(q)+.5)/uIn; }
           #endif
         }
-        s/=w; m1/=9.; m2/=9.; vec3 sd=sqrt(max(m2-m1*m1,0.)); vec4 pw=uInvU*vec4(vUv*2.-1.,isSky(zc)?.5:ndcz(zc),1.); vec3 p=pw.xyz/pw.w; if(isSky(zc)) p=uCam+normalize(p-uCam)*5e4; vec4 r=uPrevVP*vec4(p,1.); vec2 uv=r.xy/r.w*.5+.5; float k=uK; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.||r.w<=0.) k=0.;
-        vec3 h=yc(tm(cr(uv)*uRat)); vec3 lo=max(mn,m1-sd*1.15),hi=min(mx,m1+sd*1.15); vec3 c=(lo+hi)*.5,e=(hi-lo)*.5+1e-5,v=h-c,a=abs(v/e); float t=max(a.x,max(a.y,a.z)); if(t>1.) h=c+v/t; vec2 mv=(uv-vUv)*uIn; float al=mix(.055,.16,sat(length(mv)*.12))*mix(.35,1.,conf)*mix(1.,1.8,sat(t-1.)); al=mix(1.,al,k); o=vec4(it(rg(mix(h,s,al))),1.); }`, { ...L('uC'), ...L('uD'), ...L('uH'), uJ: { value: new THREE.Vector2() }, uIn: { value: new THREE.Vector2() }, uK: { value: 1 }, uRat: { value: 1 }, uInvU: { value: new THREE.Matrix4() } })
+        s/=w; m1/=9.; m2/=9.; vec3 sd=sqrt(max(m2-m1*m1,0.)); vec4 pw=uInvU*vec4(vUv*2.-1.,isSky(zc)?.5:ndcz(zc),1.); vec3 p=pw.xyz/pw.w; if(isSky(zc)) p=uCam+normalize(p-uCam)*5e4; else if(uObj>.5){ vec3 q=(uObjI*vec4(p,1.)).xyz; if(all(greaterThan(q,uObjA))&&all(lessThan(q,uObjB))) p=before(p,(uObjP*vec4(q,1.)).xyz); } vec4 r=uPrevVP*vec4(p,1.); vec2 uv=r.xy/r.w*.5+.5; float k=uK; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.||r.w<=0.) k=0.;
+        vec3 h=yc(tm(cr(uv)*uRat)); vec3 lo=max(mn,m1-sd*1.15),hi=min(mx,m1+sd*1.15); vec3 c=(lo+hi)*.5,e=(hi-lo)*.5+1e-5,v=h-c,a=abs(v/e); float t=max(a.x,max(a.y,a.z)); if(t>1.) h=c+v/t; vec2 mv=(uv-vUv)*uIn; float al=mix(.055,.16,sat(length(mv)*.12))*mix(.35,1.,conf)*mix(1.,1.8,sat(t-1.)); al=mix(1.,al,k); o=vec4(it(rg(mix(h,s,al))),1.); }`, { ...L('uC'), ...L('uD'), ...L('uH'), uJ: { value: new THREE.Vector2() }, uIn: { value: new THREE.Vector2() }, uK: { value: 1 }, uRat: { value: 1 }, uInvU: { value: new THREE.Matrix4() }, uObj: { value: 0 }, uObjI: { value: new THREE.Matrix4() }, uObjP: { value: new THREE.Matrix4() }, uObjA: { value: new THREE.Vector3() }, uObjB: { value: new THREE.Vector3() }, uMov: { value: this.moves.tex }, uGrp: { value: this.moves.at } })
     this.pDown = new Pass(`uniform sampler2D uC; uniform float uFirst; out vec4 o; vec3 t(vec2 d){ vec3 c=texture(uC,vUv+d/vec2(textureSize(uC,0))).rgb; return uFirst>.5?c/(1.+lum(c)*.06):c; } void main(){ vec3 a=t(vec2(-1,-1))+t(vec2(1,-1))+t(vec2(-1,1))+t(vec2(1,1)); vec3 b=t(vec2(-2,-2))+t(vec2(2,-2))+t(vec2(-2,2))+t(vec2(2,2)),c=t(vec2(0,-2))+t(vec2(-2,0))+t(vec2(2,0))+t(vec2(0,2)); o=vec4(min(a*.125+b*.03125+c*.0625+t(vec2(0))*.125,vec3(900.)),1.); }`, { ...L('uC'), uFirst: { value: 0 } })
     this.pUp = new Pass(`uniform sampler2D uC; uniform float uA; out vec4 o; void main(){ vec2 e=1./vec2(textureSize(uC,0)); vec3 s=vec3(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) s+=texture(uC,vUv+vec2(x,y)*e).rgb*float((2-abs(x))*(2-abs(y))); o=vec4(s/16.,uA); }`, { ...L('uC'), uA: { value: .6 } }, { transparent: true, blending: THREE.NormalBlending, premultipliedAlpha: false })
     this.pMeter = new Pass(`uniform sampler2D uC; out vec4 o; void main(){ vec3 c=vec3(0.); for(int i=0;i<4;i++) c+=texture(uC,vUv+(vec2(i&1,i>>1)-.5)*vec2(.5/48.,.5/27.)).rgb; o=vec4(log2(max(lum(c)*.25,1e-6)),0,0,1); }`, L('uC'))
@@ -62,6 +80,8 @@ export class Post {
     this.pMeter.u.uC.value = this.hist[0].texture; this.pMeter.render(this.meter)
     if (!this.busy) { this.busy = true; const e = U.uExpo.value; readback(this.meter, this.buf).then(() => { this.busy = false; this.measure(e) }).catch(() => { this.busy = false }) }
   }
+  /** Tells the temporal filter that everything inside a box moves with it, so what is followed at speed stays as sharp as what stands still. Limbs in `moves` go their own way. */
+  carry(now: THREE.Matrix4 | null, before?: THREE.Matrix4, lo?: THREE.Vector3, hi?: THREE.Vector3) { const t = this.pTAA.u; t.uObj.value = now ? 1 : 0; if (now) { t.uObjI.value.copy(now).invert(); t.uObjP.value.copy(before!); t.uObjA.value.copy(lo!); t.uObjB.value.copy(hi!) } }
   present(target: THREE.WebGLRenderTarget | null = null) { this.pOut.u.uC.value = this.hist[0].texture; this.pOut.u.uB.value = this.bloom[0].texture; renderer.setRenderTarget(target); if (!target) renderer.setViewport(0, 0, this.W / renderer.getPixelRatio(), this.H / renderer.getPixelRatio()); this.pOut.render(target) }
   measure(ex: number) { // mean of the middle brightness range, weighted to the centre
     const v: [number, number][] = []; let W = 0; for (let j = 0; j < 27; j++) for (let i = 0; i < 48; i++) { const w = 1 + 1.6 * Math.exp(-(((i - 23.5) / 17) ** 2) - ((j - 12) / 10) ** 2); v.push([this.buf[(j * 48 + i) * 4], w]); W += w }

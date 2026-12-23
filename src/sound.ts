@@ -4,13 +4,14 @@ import type { Life } from './life'
 import type { Camera } from './camera'
 import { groundY } from './data'
 import { clamp, smooth, local } from './sim/util.ts'
+import { STAY } from './sim/santa.ts'
 
 type Loop = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode }
 const BELLS = [21, -56], FOUNTAIN = [-7, -24]
 
 export class Sound {
   on = false; private c!: AudioContext; private out!: GainNode; private room!: ConvolverNode; private noise: AudioBuffer[] = []; private loops: Record<string, Loop> = {}
-  private quarter = NaN; private next = { bird: 0, voice: 0, cow: 0, lap: 0, cricket: 0 }; private step = 0; private shore = 999; private shoreT = 0
+  private quarter = NaN; private next = { bird: 0, voice: 0, cow: 0, lap: 0, cricket: 0 }; private step = 0; private shore = 999; private shoreT = 0; private team = { beat: 0, stay: -1, shake: 0 }
   constructor(public world: World, public life: Life, public cam: Camera) { world.onThunder = d => this.thunder(d) }
 
   toggle() { this.on = !this.on; if (this.on) { this.start(); void this.c.resume(); this.out.gain.setTargetAtTime(.9, this.c.currentTime, .4) } else if (this.c) { this.out.gain.setTargetAtTime(0, this.c.currentTime, .12); setTimeout(() => { if (!this.on) void this.c.suspend() }, 700) } return this.on }
@@ -44,6 +45,21 @@ export class Sound {
     const c = this.c, f0 = Math.random() < .5 ? 105 + Math.random() * 45 : 185 + Math.random() * 60, s = c.createOscillator(); s.type = 'sawtooth'; const a = c.createGain(), p = c.createStereoPanner(); a.gain.value = 0; p.pan.value = clamp(pan, -1, 1); const F = [[620, 7, 1], [1250, 9, .45], [2500, 9, .16]].map(([f, q, k]) => { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const h = c.createGain(); h.gain.value = k; s.connect(b); b.connect(h); h.connect(a); return b }); a.connect(p); p.connect(this.out); const w = c.createGain(); w.gain.value = .12; p.connect(w); w.connect(this.room); const n = 3 + Math.floor(Math.random() * 7); let u = t; s.frequency.setValueAtTime(f0, t); for (let i = 0; i < n; i++) { const l = .11 + Math.random() * .13; a.gain.setTargetAtTime(g * (.5 + Math.random() * .5), u, .018); a.gain.setTargetAtTime(g * .05, u + l * .6, .03); s.frequency.linearRampToValueAtTime(f0 * (1.12 - .22 * i / n + Math.random() * .1), u + l * .5); F[0].frequency.setTargetAtTime(320 + Math.random() * 480, u, .03); F[1].frequency.setTargetAtTime(900 + Math.random() * 1100, u, .03); u += l } a.gain.setTargetAtTime(0, u, .03); s.start(t); s.stop(u + .3)
   }
 
+  /** One shake of a strap with sleigh bells: a dozen little ones, none of them quite in tune with the next. */
+  private jingle(t: number, g: number, pan: number, n = 9) { for (let i = 0; i < n; i++) { const f = [2540, 2890, 3260, 3710, 4180, 4720][Math.floor(Math.random() * 6)] * (1 + (Math.random() - .5) * .03), u = t + Math.random() ** 1.6 * .07, k = g * (.4 + Math.random() * .6); this.tone(f, u, .22 + Math.random() * .16, k, pan, { attack: .0015, wet: i % 3 ? 0 : .25 }); this.tone(f * 1.93, u, .09, k * .45, pan, { attack: .001 }) } }
+  /** Ho, ho, ho. */
+  private laugh(t: number, g: number, pan: number) {
+    const c = this.c, s = c.createOscillator(), a = c.createGain(), p = c.createStereoPanner(), w = c.createGain(); s.type = 'sawtooth'; a.gain.value = 0; p.pan.value = clamp(pan, -1, 1); w.gain.value = .3; for (const [f, q, k] of [[430, 5, 1], [790, 7, .62], [2350, 8, .07]]) { const b = c.createBiquadFilter(), h = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; h.gain.value = k * 1.6; s.connect(b); b.connect(h); h.connect(a) } a.connect(p); p.connect(this.out); p.connect(w); w.connect(this.room)
+    for (let i = 0; i < 3; i++) { const u = t + .1 + i * .43, f = 122 - i * 7; this.burst(1, u - .09, .13, g * .55, pan, 'bandpass', 820, 620, 1.4, .1, .03); s.frequency.setValueAtTime(f * 1.12, u); s.frequency.linearRampToValueAtTime(f * .8, u + .3); a.gain.setTargetAtTime(g * (1 - i * .1), u, .022); a.gain.setTargetAtTime(0, u + .15 + (i === 2 ? .1 : 0), .055) } s.start(t); s.stop(t + 1.9)
+  }
+  /** The sleigh: bells in step with the gallop, a shake now and then while the team waits, and he laughs on the chimney and when he sets off. */
+  private sleigh(slow: boolean) {
+    const S = this.world.santa, n = S?.now, o = S?.thing, T = this.team; if (!S || !n || !o || !slow) { T.stay = -1; return } const t = this.c.currentTime, [g, pan] = this.hear(S.centre.x, S.centre.y, S.centre.z, 17); if (g > .003) {
+      const beat = Math.floor(n.i * 1e4 + n.s / S.round.legs[n.i].V * 2.05 * 2); if (n.stay < 0 && beat !== T.beat) this.jingle(t + .02, .036 * g * (.55 + .45 * smooth(0, 9, n.v)) * (beat & 1 ? .6 : 1), pan); T.beat = beat; if (n.stay >= 0 && t > T.shake) { this.jingle(t + .02, .016 * g, pan, 5); T.shake = t + 1.2 + Math.random() * 3.5 }
+      const wait = n.stay >= 0 ? S.round.stops[n.home].wait : 0, by = (x: number) => T.stay >= 0 && T.stay < x && n.stay >= x && n.stay < x + 1.5; if (by(STAY.on + .35) || by(STAY.go + wait - 2.7)) { const [a, q] = this.hear(o.x, o.y + 1.6, o.z, 12); this.laugh(t + .03, a * .34, q) } if (by(.05)) this.burst(2, t + .01, .5, .5 * g, pan, 'lowpass', 260, 70, .7, .2, .01)
+    } T.stay = n.stay
+  }
+
   update(dt: number) {
     if (!this.on || !this.c || this.c.state !== 'running') return; const p = this.cam.p, W = this.world, w = W.w, L = W.L, t = this.c.currentTime, night = W.E.night, g = Math.max(0, groundY(p.x, p.z)), up = p.y - g, low = Math.exp(-up / 60), slow = W.rate <= 10 && W.rate > 0
     // the nearest water, looked up now and then
@@ -53,6 +69,7 @@ export class Sound {
     { const [a, q] = this.hear(FOUNTAIN[0], 5, FOUNTAIN[1], 7); this.set('fountain', w.temp > -1 ? a * .07 : 0, q) }
     { const n = this.life.crowd.length; this.set('people', slow ? clamp(n / 90) * .12 * low : 0) }
     let road = 0, rp = 0, train = 0, tp = 0, eng = 0, ep = 0, cow = null as null | [number, number]; for (const o of this.life.things) { if (o.kind === 'car' || o.kind === 'bus') { const [a, q] = this.hear(o.x, o.y, o.z, o.kind === 'bus' ? 14 : 9), v = a * clamp(o.speed / 14); if (v > road) { road = v; rp = q } } else if (o.kind === 'train') { const [a, q] = this.hear(o.x, o.y, o.z, 32), v = a * clamp(o.speed / 18 + .06); if (v > train) { train = v; tp = q } } else if (o.kind === 'ship') { const [a, q] = this.hear(o.x, o.y, o.z, 20); if (a > eng) { eng = a; ep = q } } else if (o.kind === 'animal' && /cow/i.test(o.title)) { const [a, q] = this.hear(o.x, o.y, o.z, 26); if (!cow || a > cow[0]) cow = [a, q] } } this.set('road', slow ? road * .3 : 0, rp); this.set('train', slow ? train * .9 : 0, tp); this.set('engine', slow ? eng * .7 : 0, ep)
+    this.sleigh(slow)
     // single sounds
     const N = this.next, dry = 1 - clamp(w.rain * 3 + w.snow * 4), every = (k: keyof typeof N, mean: number, f: () => void) => { if (t > N[k]) { if (N[k]) f(); N[k] = t + mean * (.3 + Math.random() * 1.4) } }
     const spring = smooth(60, 100, L.doy) * smooth(260, 200, L.doy) * .85 + .15, dawn = smooth(-9, -4, W.a.sunAlt) * (1 + 1.6 * smooth(14, 2, W.a.sunAlt)); if (dawn * dry > .05) every('bird', 2.6 / (spring * dawn * dry), () => this.bird(t + .05, .012 * (.3 + Math.random()) * Math.exp(-up / 220), Math.random() * 1.8 - .9, Math.random() * (L.doy > 110 && L.doy < 180 ? 1 : .85)))

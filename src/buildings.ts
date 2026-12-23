@@ -5,13 +5,13 @@ import { groundY } from './data'
 import { REG } from './place'
 import { folU } from './trees'
 import { depthMat } from './shadow'
+import { h01, flues, type Flue } from './sim/roofs.ts'
 import type { Engine, Part } from './engine'
 
 export const KIND = ['house', 'church', 'chapel', 'garage', 'barn', 'boathouse', 'hotel', 'shop', 'station', 'public', 'industrial', 'hut', 'roof', 'castle'] as const
 export interface Vol { x: number; z: number; ca: number; sa: number; w: number; d: number; base: number; eave: number; ridge: number; h0: number; h1: number; kind: number; rgb: [number, number, number]; id: number; flat: boolean }
 export interface House { name?: string; kind: string; levels?: number; osm: number; area: number; vols: Vol[]; x: number; z: number; top: number; door?: [number, number, number] }
 export const bldU = { uWallC: { value: null as any }, uWallN: { value: null as any }, uWM: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uLit: { value: new THREE.Vector4(.3, .3, 0, 0) }, uClock: { value: new THREE.Vector2() }, uBloom: { value: 1 } }
-const h01 = (a: number, b = 0) => { let t = Math.imul((a * 374761393 + b * 668265263) | 0, 1274126177); t ^= t >>> 13; t = Math.imul(t, 1103515245); return ((t ^ (t >>> 16)) >>> 0) / 4294967296 }
 type V3 = [number, number, number]
 
 /** Growable vertex store: position, normal, metric uv, kind bytes, colour, three extra numbers. */
@@ -115,7 +115,7 @@ void main(){
 
 const WHITE = [231, 226, 214, 0], PLASTER = [[233, 228, 216], [238, 223, 188], [234, 211, 150], [221, 188, 132], [226, 194, 176], [205, 209, 188], [214, 213, 206], [199, 208, 212], [240, 234, 224], [230, 216, 176]], SHUT = [[58, 84, 58], [92, 58, 36], [226, 222, 210], [120, 44, 38], [70, 78, 84], [96, 116, 82]]
 export class Town implements Part {
-  main: THREE.Object3D[] = []; mirror: THREE.Object3D[] = []; houses: House[] = []; vols: Vol[] = []; grid = new Map<number, Vol[]>(); smoke: V3[] = []; flora: number[] = []; windows = 0; beds: { x: number; y: number; z: number }[] = []
+  main: THREE.Object3D[] = []; mirror: THREE.Object3D[] = []; houses: House[] = []; vols: Vol[] = []; grid = new Map<number, Vol[]>(); smoke: V3[] = []; flues: Flue[] = []; flora: number[] = []; windows = 0; beds: { x: number; y: number; z: number }[] = []
   mat!: THREE.Material; dep!: THREE.Material; matM!: THREE.Material; depM!: THREE.Material; glow: number[] = []
   constructor(public E: Engine) {}
   async load() {
@@ -183,7 +183,7 @@ vU=uv; float k=uv.z<12.5?uBloom:smoothstep(.02,.3,uSeason.x); vP.xz+=sin(uTime.x
     const oe = q.kind === 1 || q.kind === 2 ? .35 : big < 30 ? .4 : .75 + r(9) * .35, og = big < 30 ? .35 : .7 + r(10) * .5; this.shell(b, q, l1, l2, split, C, 0, oe, og, open)
     const f = new Fr(q.x, q.z, q.ca, q.sa), W = q.w / 2, D = q.d / 2
     if (open) { for (const u of [-W + .2, W - .2]) for (const v of [-D + .2, D - .2]) box(b, f, u - .1, u + .1, q.base - 1, q.eave, v - .1, v + .1, [2, 0, 0, 90], [100, 74, 50, 140]); return }
-    if (big > 45 && q.kind !== 12 && !wood && q.ridge - q.eave > 1) { const n = big > 150 ? 2 : 1; for (let i = 0; i < n; i++) { const u = (r(20 + i) - .5) * q.w * .6, v = (r(22 + i) < .5 ? -1 : 1) * D * (.12 + .3 * r(24 + i)), y = q.ridge - Math.abs(v) / D * (q.ridge - q.eave), t = q.ridge + .75 + r(26) * .4; if (this.at(f.P(u, 0, v)[0], f.P(u, 0, v)[2], 0, t - .3, q)) continue; box(b, f, u - .3, u + .3, y - .4, t, v - .38, v + .38, [0, 0, 0, 10], [214, 206, 190, 60], [1e4, 1e4, -1e4], 'd'); box(b, f, u - .38, u + .38, t, t + .1, v - .46, v + .46, [5, 0, 0, 10], [120, 112, 104, 120]); const p = f.P(u, t + .2, v); this.smoke.push(p) } }
+    for (const c of flues(q, wood, (x, z, y) => !!this.at(x, z, 0, y, q))) { const { u, v } = c, t = c.y - .1; box(b, f, u - .3, u + .3, q.ridge - Math.abs(v) / D * (q.ridge - q.eave) - .4, t, v - .38, v + .38, [0, 0, 0, 10], [214, 206, 190, 60], [1e4, 1e4, -1e4], 'd'); box(b, f, u - .38, u + .38, t, t + .1, v - .46, v + .46, [5, 0, 0, 10], [120, 112, 104, 120]); b.poly([f.P(u - .24, t + .112, v - .3), f.P(u + .24, t + .112, v - .3), f.P(u + .24, t + .112, v + .3), f.P(u - .24, t + .112, v + .3)], [1, 0, 0], [[0, 0], [.4, 0], [.4, .5], [0, .5]], [6, 0, 0, 9], [14, 12, 11, 0]); this.flues.push(c); this.smoke.push(f.P(u, t + .2, v)) }
     if (q.kind === 2) { this.lancets(b, f, q, W, D); return }
     const shop = q.kind === 7 || q.kind === 6 && r(11) < .7, shut = !wood && r(12) < .62 ? SHUT[Math.floor(r(13) * SHUT.length)] : null, flowers = [0, 6, 7].includes(q.kind) && r(14) < .72, ws = r(15) < .8 ? 200 : 60, sp = 2.15 + r(16) * .7, ww = .96 + r(17) * .22, wh = Math.min(1.5, fh * .5), utility = q.kind === 3 || q.kind === 5 || q.kind === 4 || q.kind === 10 || big < 24; let door = false
     const sides = [[0, 0, 1, W], [0, 0, -1, W], [1, 0, 0, D], [-1, 0, 0, D]].map(([a, , c, half], i) => ({ i, nu: a, nv: c, half, off: a ? W : D }))
@@ -215,7 +215,8 @@ vU=uv; float k=uv.z<12.5?uBloom:smoothstep(.02,.3,uSeason.x); vP.xz+=sin(uTime.x
   private slab(b: MB, at: (x: number, y: number, o: number) => V3, N: V3, x: number, w: number, y0: number, y1: number, o0: number, o1: number, A: number[], C: number[]) { const T: V3 = [N[2], 0, -N[0]], a = x - w / 2, c = x + w / 2, h = y1 - y0, d = o1 - o0; b.poly([at(a, y0, o1), at(c, y0, o1), at(c, y1, o1), at(a, y1, o1)], N, [[0, 0], [w, 0], [w, h], [0, h]], A, C); b.poly([at(a, y1, o0), at(c, y1, o0), at(c, y1, o1), at(a, y1, o1)], [0, 1, 0], [[0, 0], [w, 0], [w, d], [0, d]], A, C); b.poly([at(a, y0, o0), at(c, y0, o0), at(c, y0, o1), at(a, y0, o1)], [0, -1, 0], [[0, 0], [w, 0], [w, d], [0, d]], A, C); for (const e of [-1, 1]) { const q = e < 0 ? a : c; b.poly([at(q, y0, o0), at(q, y0, o1), at(q, y1, o1), at(q, y1, o0)], [T[0] * e, 0, T[2] * e], [[0, 0], [d, 0], [d, h], [0, h]], A, C) } }
   private lancets(b: MB, f: Fr, q: Vol, W: number, D: number, n = 0, wh = 0, y = 0) { const k = n || Math.max(1, Math.floor(q.w / 4)), h = wh || Math.min(3, (q.eave - q.base) * .55), w = Math.min(1.5, h * .36), yc = y || q.base + (q.eave - q.base) * .55; for (const e of [-1, 1]) for (let i = 0; i < k; i++) { const u = -W + (i + .5) / k * 2 * W, c = f.P(u, yc, e * (D + .03)), N = f.N(0, 0, e), T: V3 = [N[2], 0, -N[0]]; if (this.at(c[0] + N[0], c[2] + N[2], 0, yc, q)) continue; this.pane(b, c, N, T, w, h, 9, 200) } }
   private pane(b: MB, c: V3, N: V3, T: V3, w: number, h: number, k: number, seed: number, C = WHITE) { b.poly([[c[0] - T[0] * w / 2, c[1] - h / 2, c[2] - T[2] * w / 2], [c[0] + T[0] * w / 2, c[1] - h / 2, c[2] + T[2] * w / 2], [c[0] + T[0] * w / 2, c[1] + h / 2, c[2] + T[2] * w / 2], [c[0] - T[0] * w / 2, c[1] + h / 2, c[2] - T[2] * w / 2]], N, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], [k, 0, 0, seed], C, [k === 11 ? w / 2 : w, h, 1]) }
-  towers: { x: number; z: number; y: number; name: string }[] = []
+  /** `y` is the belfry, `top` the tip of the spire. */
+  towers: { x: number; z: number; y: number; r: number; top: number; name: string }[] = []
   private churches(b: MB) {
     const wall = (c: number[]) => [c[0], c[1], c[2], 60], E = (y: number, g: number) => [1e4, y, g], cross = (f: Fr, y: number, s: number) => { const A = [6, 0, 0, 9], C = [190, 150, 60, 0]; box(b, f, -.05 * s, .05 * s, y, y + 1.6 * s, -.05 * s, .05 * s, A, C); box(b, f, -.42 * s, .42 * s, y + 1.0 * s, y + 1.12 * s, -.05 * s, .05 * s, A, C); prism(b, f, 8, .2 * s, .2 * s, y - .3 * s, y, A, C) }
     { // Lutheran church by the lake, 1863: pale nave, needle spire at its north-west corner
@@ -225,14 +226,14 @@ vU=uv; float k=uv.z<12.5?uBloom:smoothstep(.02,.3,uSeason.x); vP.xz+=sin(uTime.x
       const t = new Fr(9.2, -64.6, f.ca, f.sa), h = 2.3, w = wall(C), y1 = 27; box(b, t, -h, h, 1, y1, -h, h, [0, 0, 0, 77], w, E(y1, 3.2), 't'); for (const y of [9, 16.5, 23]) box(b, t, -h - .16, h + .16, y, y + .3, -h - .16, h + .16, [5, 0, 0, 30], [214, 202, 172, 160])
       for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = t.N(u, 0, v), k: V3 = [n[2], 0, -n[0]], at = (y: number, o = .03) => t.P(u * (h + o), y, v * (h + o)); this.pane(b, at(12.8), n, k, .9, 3.6, 9, 180); this.pane(b, at(25.2), n, k, 1.5, 3.6, 9, 190); this.pane(b, at(20.6, .06), n, k, 2.1, 2.1, 11, 5); b.poly([t.P(u * (h + .1) - v * h, y1, v * (h + .1) - u * h), t.P(u * (h + .1) + v * h, y1, v * (h + .1) + u * h), t.P(u * (h + .1), y1 + 4.2, v * (h + .1))], n, [[-h, 0], [h, 0], [0, 4.2]], [0, 0, 0, 77], w, E(y1 + 4, 3)) }
       for (const u of [-1, 1]) for (const v of [-1, 1]) { const c = new Fr(...xz(t.P(u * h * .96, 0, v * h * .96)), f.ca, f.sa); prism(b, c, 6, .38, .34, 1, y1 + 1.6, [0, 0, 0, 60], w, E(1e4, 3)); prism(b, c, 6, .46, 0, y1 + 1.6, y1 + 5.2, [1, 5, 0, 30], [96, 100, 102, 128]) }
-      prism(b, t, 8, 2.42, .05, y1 + .4, 50.5, [1, 5, 0, 20], [98, 104, 106, 128], [0, 0, 0], .5); cross(t, 50.6, .8); this.towers.push({ x: 9.2, z: -64.6, y: 24, name: 'Lutheran church' })
+      prism(b, t, 8, 2.42, .05, y1 + .4, 50.5, [1, 5, 0, 20], [98, 104, 106, 128], [0, 0, 0], .5); cross(t, 50.6, .8); this.towers.push({ x: 9.2, z: -64.6, y: 24, r: 3.6, top: 52, name: 'Lutheran church' })
     }
     { // Maria am Berg on its rock terrace: Gothic hall under a huge shingle roof, square tower with a two-step pyramid
       const a = .2, f = new Fr(-37.5, -136.2, Math.cos(a), Math.sin(a)), Q: Vol = { x: -37.5, z: -136.2, ca: f.ca, sa: f.sa, w: 27, d: 15.8, base: 22, eave: 34.2, ridge: 45.4, h0: 0, h1: .55, kind: 1, rgb: [110, 98, 86], id: 1361, flat: false }, C = [226, 219, 203]; this.shell(b, Q, 0, 0, 1e4, wall(C), 0, .5, .4); this.lancets(b, f, Q, 13.5, 7.9, 5, 6.4, 29); box(b, f, -13.5, 13.5, 8, 22, -8.3, 8.3, [5, 0, 0, 90], [168, 160, 148, 130], [0, 0, 0], 'd')
       for (const e of [-1, 1]) for (let i = 0; i <= 5; i++) { const u = -13.5 + i * 5.4; box(b, f, u - .45, u + .45, 18, 31.5, e > 0 ? 7.9 : -9, e > 0 ? 9 : -7.9, [0, 0, 0, 40], wall(C), E(31, 22.5)) }
       const t = new Fr(-40, -126, f.ca, f.sa), h = 3.6, w = wall([222, 214, 196]), y1 = 48; box(b, t, -h, h, 14, y1, -h, h, [0, 0, 0, 33], w, E(y1, 23), 't'); for (const y of [31, 40]) box(b, t, -h - .14, h + .14, y, y + .28, -h - .14, h + .14, [5, 0, 0, 30], [190, 182, 166, 150])
       for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = t.N(u, 0, v), k: V3 = [n[2], 0, -n[0]], at = (y: number, x = 0, o = .03) => t.P(u * (h + o) - v * x, y, v * (h + o) + u * x); this.pane(b, at(45.4, -1.1), n, k, 1.2, 2.9, 9, 190); this.pane(b, at(45.4, 1.1), n, k, 1.2, 2.9, 9, 190); this.pane(b, at(42.1, 0, .06), n, k, 2.2, 2.2, 11, 5); this.pane(b, at(35), n, k, .7, 1.7, 9, 180) }
-      const R = [1, 4, 0, 70], RC = [112, 98, 84, 128], q2 = Math.SQRT2; prism(b, t, 4, (h + .9) * q2, 2.5 * q2, y1 - .5, y1 + 4.4, R, RC, [0, 0, 0], .5); prism(b, t, 4, 1.95 * q2, 1.95 * q2, y1 + 4.2, y1 + 6.2, [2, 0, 0, 30], [96, 74, 54, 120], [0, 0, 0], .5); prism(b, t, 4, 2.75 * q2, .06, y1 + 5.9, y1 + 13.4, R, RC, [0, 0, 0], .5); cross(t, y1 + 13.5, .9); this.towers.push({ x: -40, z: -126, y: 45, name: 'Maria am Berg' })
+      const R = [1, 4, 0, 70], RC = [112, 98, 84, 128], q2 = Math.SQRT2; prism(b, t, 4, (h + .9) * q2, 2.5 * q2, y1 - .5, y1 + 4.4, R, RC, [0, 0, 0], .5); prism(b, t, 4, 1.95 * q2, 1.95 * q2, y1 + 4.2, y1 + 6.2, [2, 0, 0, 30], [96, 74, 54, 120], [0, 0, 0], .5); prism(b, t, 4, 2.75 * q2, .06, y1 + 5.9, y1 + 13.4, R, RC, [0, 0, 0], .5); cross(t, y1 + 13.5, .9); this.towers.push({ x: -40, z: -126, y: 45, r: 6.2, top: 63, name: 'Maria am Berg' })
     }
   }
 }

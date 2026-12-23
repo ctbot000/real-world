@@ -6,8 +6,8 @@ import { depthMat } from './shadow'
 import { frustum, sphereOut } from './trees'
 import type { Engine, Part } from './engine'
 
-interface Rig { name: string; kind: string; sex?: 'f' | 'm'; child?: boolean; layer: number; n: number; pos: number; nor: number; uv: number; ji: number; jw: number; lods: [number, number][]; names: string[]; parent: number[]; rest: number[] }
-interface Clip { name: string; set: string; frames: number; duration: number; speed: number; o: number; joints: number }
+export interface Rig { name: string; kind: string; sex?: 'f' | 'm'; child?: boolean; layer: number; n: number; pos: number; nor: number; uv: number; ji: number; jw: number; lods: [number, number][]; names: string[]; parent: number[]; rest: number[] }
+export interface Clip { name: string; set: string; frames: number; duration: number; speed: number; o: number; joints: number }
 export interface Anim { base: number; frames: number; duration: number; speed: number; step: number }
 type C3 = [number, number, number]
 export interface Look { rig: number; top: C3; leg: C3; topK: number; legK: number; hair: number; scale: number }
@@ -25,13 +25,13 @@ void main(){ if(uClip>.5&&vP.y<0.) discard; vec4 c=texture(uTex,vU); if(vH>1.5&&
 interface Bin { g: THREE.InstancedBufferGeometry; p: THREE.InstancedBufferAttribute; q: THREE.InstancedBufferAttribute; t: THREE.InstancedBufferAttribute; l: THREE.InstancedBufferAttribute; n: number; cap: number; mesh: THREE.Mesh }
 const REACH = [6, 22, 80, 420]
 export class Actors implements Part {
-  rigs: Rig[] = []; clips = new Map<string, Anim>(); main: THREE.Object3D[] = []; bins: Bin[][] = []; sh: Bin[] = []; mir: Bin[] = []; mirror: THREE.Object3D[] = []; F: number[] = []; people: { f: number[]; m: number[]; fc: number[]; mc: number[] } = { f: [], m: [], fc: [], mc: [] }; byKind: Record<string, number> = {}; count = 0
+  rigs: Rig[] = []; clips = new Map<string, Anim>(); main: THREE.Object3D[] = []; bins: Bin[][] = []; sh: Bin[] = []; mir: Bin[] = []; mirror: THREE.Object3D[] = []; F: number[] = []; people: { f: number[]; m: number[]; fc: number[]; mc: number[] } = { f: [], m: [], fc: [], mc: [] }; byKind: Record<string, number> = {}; count = 0; bin!: ArrayBuffer; raw: Clip[] = []; skins!: { person: THREE.Texture; animal: THREE.Texture }
   constructor(public E: Engine) {}
   async load() {
     const [bin, js, pe, an] = await Promise.all([D.bin('rigs.bin'), D.json<{ rigs: Rig[]; clips: Clip[] }>('rigs.json'), D.image('people.avif'), D.image('animals.avif')]); this.rigs = js.rigs
     const small = this.E.q.name === 'low', RAW: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, cut = async (im: ImageBitmap) => Promise.all(Array.from({ length: im.height / 1024 }, (_, i) => createImageBitmap(im, 0, i * 1024, 1024, 1024, small ? { ...RAW, resizeWidth: 512, resizeHeight: 512 } : RAW)))
     const [a, b] = await Promise.all([cut(pe), cut(an)]), tp = imageArray(a, { srgb: true, aniso: 4 }), ta = imageArray(b, { srgb: true, aniso: 4 }); for (const i of [...a, ...b, pe, an]) i.close()
-    this.table(bin, js.clips)
+    this.table(bin, js.clips); this.bin = bin; this.raw = js.clips; this.skins = { person: tp, animal: ta }
     this.rigs.forEach((r, i) => {
       if (r.kind === 'person') (r.child ? (r.sex === 'f' ? this.people.fc : this.people.mc) : (r.sex === 'f' ? this.people.f : this.people.m)).push(i); else if (!(r.kind in this.byKind) || r.name.includes('Female')) this.byKind[r.name.includes('Female') ? 'duckf' : r.kind] = i
       const base = new THREE.BufferGeometry(); base.setAttribute('position', new THREE.BufferAttribute(new Int16Array(bin, r.pos, r.n * 4), 4, true)); base.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bin, r.nor, r.n * 4), 4, true)); base.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(bin, r.uv, r.n * 2), 2, true)); const j = new THREE.BufferAttribute(new Uint8Array(bin, r.ji, r.n * 4), 4); j.gpuType = THREE.IntType; base.setAttribute('aJ', j); base.setAttribute('aW', new THREE.BufferAttribute(new Uint8Array(bin, r.jw, r.n * 4), 4, true))

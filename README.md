@@ -13,6 +13,7 @@ Every picture on this page was drawn by the site itself.
 | ![The market square at noon](docs/market.jpg) | ![The regional train arriving at Hallstatt station](docs/station.jpg) |
 | ![The village in February snow](docs/winter.jpg) | ![The slopes in October](docs/autumn.jpg) |
 | ![The village and its lights on the lake](docs/night.jpg) | ![From the World Heritage lookout](docs/heights.jpg) |
+| ![Santa Claus and nine reindeer above the snowy roofs](docs/santa.jpg) | ![Santa Claus waving from a chimney, presents in the sleigh](docs/chimney.jpg) |
 
 ## What is real and what is not
 
@@ -26,6 +27,14 @@ Every picture on this page was drawn by the site itself.
 
 **Live** sets the clock to now and asks Open-Meteo for the current weather in Hallstatt. Nothing else leaves your browser: no cookies, no tracking.
 
+## Santa Claus
+
+On 24 December he comes in over the lake at 17:00 Hallstatt time and calls at 401 houses until about half past one. Press the gift button or X, or open [the page with him in it](https://ctbot000.github.io/real-world/#santa), and you are there on Christmas Eve, right behind the sleigh. With **Live** on he is out when it really is that night.
+
+- He lands on the ridge where a sleigh with nine reindeer fits, and hovers beside the chimney where it does not.
+- The route is planned in your browser from the roofs, trees and towers, so he flies over them and not through them.
+- Like everybody else he follows the clock: wind him back, speed him up, or send somebody the second he waves.
+
 ## Getting around
 
 | Input | Does |
@@ -37,9 +46,10 @@ Every picture on this page was drawn by the site itself.
 | Click a person, boat or train | See who or what it is, and follow |
 | The two ribbons | Time of day and day of the year |
 | Space, comma, full stop | Pause, slower, faster |
-| G, F, T, N, P, M, H | Walk, follow somebody, tour, names, photo, sound, hide the controls |
+| G, F, X, T | Walk, follow somebody, follow Santa Claus, tour |
+| N, P, M, H | Names, photo, sound, hide the controls |
 
-The share button copies a link to the exact view, date and weather.
+The share button copies a link to the exact view, second and weather.
 
 It needs WebGL 2 and a reasonably recent computer or phone. Picture quality adapts by itself and can be set in the About box.
 
@@ -49,10 +59,10 @@ It needs WebGL 2 and a reasonably recent computer or phone. Picture quality adap
 - **Light.** Sky, haze and sunlight come from one physical model of the atmosphere, exposed like a camera. Mountains cast shadows across the valley, clouds cast theirs on the slopes, and fog fills it from the lake up.
 - **Forest.** Trees near you are geometry. The others are pictures taken from 64 directions when the page starts, relit every frame.
 - **A clock and nothing else.** Weather, snow cover, trains and every person's position are functions of the time (`src/sim`). That is why time can run at 600× or jump back to last October, and why a link shows two people the same moment.
-- **Sound** is synthesised: water, wind, birds of the season, bells, rain and thunder.
+- **Sound** is synthesised: water, wind, birds of the season, church and sleigh bells, rain and thunder.
 
 ```
-src/sim     clock, sun, weather, timetable, street network, people's plans (runs without a browser)
+src/sim     clock, sun, weather, timetable, street network, people's plans, Santa's round (runs without a browser)
 src         engine, sky, terrain, water, trees, houses, controls
 public/data the valley, 25 MB
 tools       scripts that turn the survey and photographs into public/data
@@ -85,7 +95,7 @@ Code: MIT. Data: [DATA.md](DATA.md) lists every source, file and licence.
 - Aerial image: [Data source: basemap.at](https://basemap.at), CC BY 4.0, processed
 - Buildings, streets, rails, boats and names: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL
 - Materials: [Poly Haven](https://polyhaven.com), CC0
-- People and animals: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT
+- People and animals: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT. Santa Claus and the reindeer start from its gardener and its deer; coat, beard, antlers, harness and sleigh are made in code
 - Live weather: [Open-Meteo](https://open-meteo.com), CC BY 4.0
 
 This is a hobby project, not an official product of the municipality, the railway or the ferry company. Do not plan a trip with its timetable.

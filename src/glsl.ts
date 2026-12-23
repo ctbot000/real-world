@@ -7,7 +7,7 @@ uniform vec3 uKeyDir,uKeyLow,uKeyHigh,uSunDir,uMoonDir; uniform float uSunE,uMoo
 uniform vec4 uAir,uMist; uniform sampler2DShadow uShadow; uniform mat4 uShadowM[4]; uniform vec4 uShadowT; uniform float uShadowOn;
 uniform sampler2D uTShadow,uCShadow; uniform vec4 uCShadowT; uniform sampler2D uFogA,uFogB; uniform vec4 uFogP;
 uniform sampler2D uH0,uH1,uH2; uniform vec4 uReg[3]; uniform sampler2D uGeo,uCanopy;
-uniform vec4 uSeason,uSnow,uWet,uWind; uniform float uNight,uLampE,uClip,uFlash; uniform sampler2D uLamp; uniform sampler3D uNoise3;
+uniform vec4 uSeason,uSnow,uWet,uWind; uniform vec4 uWan[2]; uniform vec3 uWanC[2]; uniform float uNight,uLampE,uClip,uFlash; uniform sampler2D uLamp; uniform sampler3D uNoise3;
 
 #ifdef REV
 #define ndcz(z) (z)
@@ -59,7 +59,10 @@ vec3 keyLightFar(vec3 p){ return keyColor(p.y)*terrainSun(p)*cloudSun(p); }
 
 vec4 geo(vec2 p){ return texture(uGeo,valleyUv(p)); }
 float skyVis(vec2 p){ vec2 uv=valleyUv(p); return mix(.9,texture(uGeo,uv).z,inside(uv,.02)); }
-vec3 lampLight(vec3 p){ if(uLampE<=0.) return vec3(0.); vec2 uv=(p.xz-uReg[0].xy)/uReg[0].z; vec3 c=texture(uLamp,uv).rgb; return c*uLampE*inside(uv,.004)*exp2(-max(0.,p.y-geo(p.xz).x-3.)*.22); }
+vec3 lampMap(vec3 p){ vec2 uv=(p.xz-uReg[0].xy)/uReg[0].z; vec3 c=texture(uLamp,uv).rgb; return c*uLampE*inside(uv,.004)*exp2(-max(0.,p.y-geo(p.xz).x-3.)*.22); }
+// lamps that travel: falls off with the square of the distance, ends at their reach
+vec3 wander(vec3 p){ vec3 e=vec3(0.); for(int i=0;i<2;i++){ float w=uWan[i].w; if(w<=0.) continue; vec3 d=uWan[i].xyz-p; float r=dot(d,d); if(r<w*w) e+=uWanC[i]*sq(1.-r/(w*w))/(r+.4); } return e*uLampE; }
+vec3 lampLight(vec3 p){ if(uLampE<=0.) return vec3(0.); return lampMap(p)+wander(p); }
 
 // sky and bounced light arriving at a point: sky seen through the valley opening plus light from the slopes around
 vec3 ambient(vec3 p,vec3 n,float sv){ vec3 up=shIrr(vec3(0,1,0)); vec3 e=shIrr(n)*mix(sv,1.,.12); float g=.5-.5*n.y; vec3 key=keyColor(p.y)*max(uKeyDir.y,0.)/PI;

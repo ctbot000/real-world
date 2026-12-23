@@ -16,7 +16,7 @@ import { clamp, hash, mix, noise, rng, smooth as ramp, type Local } from './sim/
 import type { Weather } from './sim/weather.ts'
 import { run, runTime, ferryAt, FERRY_RUN, TRAIN, BUS, clock, nextFerry, nextTrain } from './sim/timetable.ts'
 
-export interface Thing { id: string; kind: string; title: string; sub: string; x: number; y: number; z: number; yaw: number; h: number; r: number; speed: number; person?: Person; more?: string }
+export interface Thing { id: string; kind: string; title: string; sub: string; x: number; y: number; z: number; yaw: number; h: number; r: number; speed: number; person?: Person; more?: string; /** For a camera that follows: the point to look at, how close to be (1 is the usual distance) and from which side, in degrees from behind. */ aim?: [number, number, number]; near?: number; turn?: number }
 interface Road { L: Line; tun: [number, number][] }
 interface Slot { x: number; y: number; z: number; yaw: number; pitch: number; k: number; k2: number }
 interface Loop { L: Line; k: number }

@@ -98,13 +98,16 @@ a{color:inherit}
 
 @media (max-width:720px){
   .place{left:calc(16px + var(--sl));top:calc(14px + var(--st))}.place h1{font-size:24px}.place p{font-size:12px;margin-top:4px}
-  .tools{right:calc(10px + var(--sr));top:calc(58px + var(--st));flex-direction:column}.tools i{width:auto;height:1px;margin:2px 6px}
+  .tools{right:calc(10px + var(--sr));top:calc(58px + var(--st));flex-direction:column;gap:2px}.tools i{width:auto;height:1px;margin:2px 6px}.tools button{width:37px;height:37px}
   .pop.places{right:calc(64px + var(--sr));top:calc(58px + var(--st));width:min(290px,calc(100vw - 84px))}
   .dock{bottom:calc(10px + var(--sb));width:calc(100vw - 20px);padding:10px 12px 8px}.row{gap:8px;flex-wrap:wrap}.clock{font-size:23px;min-width:62px}.date{font-size:12px}
   .speed{order:5}.speed button{min-width:32px;padding:0 6px}.wx,.live{height:32px;padding:0 9px}.grow{min-width:0}
   .tag.side,.cap{bottom:calc(214px + var(--sb))}.stick{bottom:calc(214px + var(--sb));left:calc(14px + var(--sl))}.toast{bottom:calc(214px + var(--sb))}.cap p{font-size:20px}
   .pop.about{padding:22px 18px}.about dl{grid-template-columns:1fr;gap:0 0}.about dd{margin-bottom:6px}
 }
+/* upright phones: the label goes under the title, clear of the stick and the tools; small ones get smaller tools */
+@media (max-width:720px) and (min-height:521px){.tag.side{left:calc(16px + var(--sl));top:calc(70px + var(--st));bottom:auto;max-width:min(290px,calc(100vw - 84px))}}
+@media (max-width:720px) and (min-height:521px) and (max-height:720px){.tools{gap:1px;padding:3px}.tools button{width:34px;height:33px}}
 @media (max-height:520px){.ribbon.year{display:none}.dock{padding:8px 12px 6px}.cap,.tag.side{bottom:calc(120px + var(--sb))}.stick{bottom:calc(120px + var(--sb))}.toast{bottom:calc(120px + var(--sb))}.tools{flex-direction:row;top:calc(10px + var(--st))}.pop.places{top:calc(62px + var(--st));right:calc(10px + var(--sr))}}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
 .fade{position:fixed;inset:0;background:#070c0e;opacity:0;pointer-events:none}

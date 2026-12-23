@@ -4,6 +4,7 @@ import type { Engine } from './engine'
 import type { Life } from './life'
 import type { Props } from './props'
 import type { Fx } from './fx'
+import type { Santa } from './santa'
 import { bldU } from './buildings'
 import { astro, type Astro } from './sim/astro'
 import { weatherAt, normal, groundAt, seasonAt, PRESETS, describe, type Weather, type Ground, type Season } from './sim/weather.ts'
@@ -13,7 +14,7 @@ const WRAP = 1104000 // metres after which every cloud pattern repeats
 const NUM = ['cover', 'base', 'top', 'dens', 'sheet', 'cirrus', 'rain', 'snow', 'temp', 'wind', 'dir', 'haze', 'valley', 'mist', 'mistTop', 'cling', 'thunder'] as const
 export type Sky = 'auto' | 'live' | keyof typeof PRESETS
 export class World {
-  ms = 0; rate = 1; live = false; sky: Sky = 'auto'; report: Weather | null = null; w!: Weather; g!: Ground; s!: Season; L!: Local; a!: Astro; lamps = 0; flash = 0; drift: [number, number] = [0, 0]; snowed = 0; soaked = 0; branch = 0; private fresh = true; private gAt = -1; private gKey = NaN; private bolt = 0; private bolts: number[] = []; private dayKey = ''; onThunder = (_dist: number) => {}
+  ms = 0; rate = 1; live = false; sky: Sky = 'auto'; report: Weather | null = null; w!: Weather; g!: Ground; s!: Season; L!: Local; a!: Astro; lamps = 0; flash = 0; drift: [number, number] = [0, 0]; snowed = 0; soaked = 0; branch = 0; private fresh = true; private gAt = -1; private gKey = NaN; private bolt = 0; private bolts: number[] = []; private dayKey = ''; onThunder = (_dist: number) => {}; santa: Santa | null = null
   constructor(public E: Engine, public life: Life, public props: Props, public fx: Fx) {}
   /** What the sky is heading for at this moment. */
   target(ms = this.ms): Weather { const a = weatherAt(ms); if (this.sky === 'live' && this.report) return { ...a, ...this.report }; const p = PRESETS[this.sky]; if (!p) return a; const w = { ...a, ...p } as Weather; if (this.sky === 'snow') w.temp = Math.min(a.temp, -2); else if (this.sky === 'rain' || this.sky === 'storm') w.temp = Math.max(4, Math.min(a.temp, 16)); else if (this.sky === 'clear' || this.sky === 'fair') { const L = local(ms); w.temp = Math.max(a.temp, normal(L.doy) + 1.5 + 4.5 * Math.cos((L.h - 14.8) * Math.PI / 12)) } if (this.sky === 'fog') w.temp = Math.min(a.temp, 9); return w }
@@ -39,7 +40,7 @@ export class World {
     const dk = `${L.day}/${this.sky}`; if (dk !== this.dayKey) { this.dayKey = dk; let m = 0, T = 0; for (let i = 0; i < 5; i++) { const x = this.target(dayStart(L.day) + (9.5 + i * 2) * HOUR); m += (1 - .75 * clamp(x.rain * 2.2 + x.snow * 1.3) - .12 * x.cover - .15 * x.mist) / 5; T += x.temp / 5 } this.life.setDay(clamp(m * (T < 3 ? .8 : 1)), T > 11 && L.doy > 98 && L.doy < 304) }
     this.E.bias = .5 * clamp(this.snowed * 9) * (1 - this.E.night); this.E.quickSky = Math.abs(fast) >= 600
     this.E.setEnv({ astro: this.a, haze: w.haze, valley: w.valley, valleyH: 350, mist: w.mist * 4.6, mistTop: w.mistTop, cling: w.cling, cover: w.cover, base: w.base, top: w.top, dens: w.dens, sheet: clamp(w.sheet), cirrus: w.cirrus, drift: this.drift, flash: this.flash })
-    this.life.update(L, ms, w, this.E.night, this.snowed); this.fx.update(clamp((13 - w.temp) / 16) * (.35 + .4 * smooth(4.5, 7, h) * smooth(11, 8, h) + .4 * smooth(15, 18, h)), [U.uWind.value.x, U.uWind.value.y], w.wind, w.temp < -1); this.fresh = false
+    this.life.update(L, ms, w, this.E.night, this.snowed); this.santa?.update(ms, this.life); this.fx.update(clamp((13 - w.temp) / 16) * (.35 + .4 * smooth(4.5, 7, h) * smooth(11, 8, h) + .4 * smooth(15, 18, h)), [U.uWind.value.x, U.uWind.value.y], w.wind, w.temp < -1); this.fresh = false
   }
   words() { return describe(this.w) }
 }

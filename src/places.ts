@@ -1,4 +1,4 @@
-// Where to go, what things are called, and the tour: one day in the village, then one year.
+// Where to go, what things are called, and the tour: one day in the village, then one year, then one night of it.
 import type { Sky } from './world'
 export type P6 = [number, number, number, number, number, number]
 export interface Place { id: string; name: string; note: string; icon: string; at: P6; walk?: boolean }
@@ -27,8 +27,8 @@ export const PEAKS = ['Plassen', 'Krippenstein', 'Hoher Sarstein', 'Zwölferkoge
 /** Rough areas for the title: name, x, z, radius. */
 export const AREAS: [string, number, number, number][] = [['Market square', -2, -20, 42], ['Ferry landing', 45, -98, 34], ['Maria am Berg', -40, -140, 40], ['Rudolfsturm', -460, 122, 90], ['Hallstatt', -40, 0, 420], ['Lahn', -170, 620, 480], ['Hallstatt station', 957, -601, 220], ['Schloss Grub', 1104, -10, 160], ['Obertraun', 2560, 600, 1300], ['Salzberg valley', -1300, -150, 800]]
 
-export interface Take { a: P6; b: P6; t: number; name: string; note: string; h: number; rate: number; sky?: Sky; sweep?: 'year' }
-/** One day in July and then the whole year from the same spot. */
+export interface Take { a: P6; b: P6; t: number; name: string; note: string; h: number; rate: number; sky?: Sky; sweep?: 'year'; /** Month from 0 and day; 16 July unless given. */ day?: [number, number] }
+/** One day in July, then the whole year from the same spot, then Christmas Eve, as Santa Claus takes off from a roof beside the photo spot. */
 export const TOUR: Take[] = [
   { a: [260, 34, -430, 210, 1, 42], b: [180, 30, -330, 212, 0, 42], t: 13, name: 'First light', note: '05:40, Hallstättersee', h: 5.67, rate: 40 },
   { a: [110, 7, -170, 214, 3, 50], b: [84, 5, -128, 222, 5, 50], t: 11, name: 'The ferry meets every train', note: '09:18, Hallstatt Markt', h: 9.3, rate: 5 },
@@ -41,4 +41,5 @@ export const TOUR: Take[] = [
   { a: [74, 3, -112, 232, 4, 58], b: [58, 3, -84, 238, 5, 58], t: 12, name: 'Lamps on', note: '21:35, lakeside', h: 21.58, rate: 10 },
   { a: [172, 5, -252, 209, 9, 58], b: [140, 5, -212, 216, 12, 58], t: 12, name: 'Then only the stars', note: '00:20, on the water', h: 24.33, rate: 120, sky: 'clear' },
   { a: [180, 30, -330, 212, 0, 45], b: [172, 29, -318, 212, 0, 44], t: 30, name: 'And a whole year', note: '', h: 12.6, rate: 0, sweep: 'year', sky: 'fair' },
+  { a: [66, 25.6, -293, 229, -4, 46], b: [63, 28.5, -286, 204, 7, 38], t: 17, name: 'And one night of it', note: '24 December, 17:09, from roof to roof', h: 17 + 570.5 / 3600, rate: 1, sky: 'fair', day: [11, 24] },
 ]

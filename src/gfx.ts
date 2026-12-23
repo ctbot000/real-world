@@ -43,6 +43,7 @@ export const U = {
   uWet: { value: new THREE.Vector4(0, 0, 0, 0) },    // wetness, rain, snowfall, cloud cover
   uWind: { value: new THREE.Vector4(1, 0, .3, 0) },  // direction x, z, strength 0..1, -
   uNight: { value: 0 }, uLamp: { value: null as THREE.Texture | null }, uLampE: { value: 0 }, uFlash: { value: 0 },
+  uWan: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWanC: { value: [new THREE.Vector3(), new THREE.Vector3()] }, // two lamps that travel: place and reach, colour
   uClip: { value: 0 },                               // 1 while drawing the mirrored world
   uNoise3: { value: null as THREE.Texture | null },
 } satisfies Uni

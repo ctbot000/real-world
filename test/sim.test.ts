@@ -8,6 +8,8 @@ import { run, runTime, ferryAt, nextFerry, nextTrain, clock, ferryRuns, FERRY_RU
 import { astro, sunTimes } from '../src/sim/astro.ts'
 import { Net, Way, type NetJson, type Pt } from '../src/sim/graph.ts'
 import { People } from '../src/sim/people.ts'
+import { flues, h01, Tops, type Mast, type Roof } from '../src/sim/roofs.ts'
+import { eve, Round, since } from '../src/sim/santa.ts'
 
 const json = JSON.parse(readFileSync(new URL('../public/data/network.json', import.meta.url), 'utf8')) as NetJson & { poi: [string, string, number, number][]; parking: number[][] }, net = new Net(json)
 const near = (a: number, b: number, tol: number, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not within ${tol} of ${b}`)
@@ -76,6 +78,33 @@ test('people: fewer on a cold wet winter day than on a fine day in July, none at
   const t = town(), count = (h: number) => t.list.filter(p => t.pose(p, h, 0)).length; t.plan(local(instant(2026, 6, 16, 12)), 1, true); const july = count(13); assert.equal(count(3), 0); t.plan(local(instant(2026, 0, 20, 12)), .2, false); assert.ok(count(13) < july * .6, `${count(13)} against ${july}`)
 })
 void DAY
+
+/** A made-up village: rows of houses under steep and flat roofs, trees between them and a tower in the middle. */
+function village() {
+  const roofs: Roof[] = [], masts: Mast[] = [{ x: 4, z: 6, r: 3, y: 42 }]
+  for (let i = 0; i < 48; i++) { const a = h01(i, 1) * Math.PI, base = h01(i, 2) * 9, eave = base + 5 + h01(i, 3) * 5; roofs.push({ x: (i % 8) * 27 - 95 + h01(i, 4) * 6, z: Math.floor(i / 8) * 31 - 78 + h01(i, 5) * 7, ca: Math.cos(a), sa: Math.sin(a), w: 11 + h01(i, 6) * 13, d: 8 + h01(i, 7) * 4, base, eave, ridge: eave + 2 + h01(i, 8) * 3, h0: h01(i, 9), h1: h01(i, 10), kind: 0, id: i + 1 }) }
+  for (let i = 0; i < 60; i++) masts.push({ x: h01(i, 11) * 260 - 130, z: h01(i, 12) * 240 - 120, r: 2, y: 6 + h01(i, 13) * 14 })
+  const pots = roofs.flatMap(q => flues(q, false, () => false)); return { roofs, pots, tops: new Tops(() => 0, roofs, masts) }
+}
+const made = village(), round = new Round(made.pots, made.tops); round.work()
+
+test('Santa sets out at 17:00 on 24 December, Austrian time, and on no other day', () => {
+  for (const y of [2025, 2026, 2031]) { assert.equal(eve(Date.UTC(y, 5, 1)), Date.UTC(y, 11, 24, 16)); assert.equal(since(Date.UTC(y, 11, 24, 16)), 0); assert.equal(since(Date.UTC(y, 11, 24, 16) - 1), -1); near(since(Date.UTC(y, 11, 25, 1)), 9 * 3600, 1e-6) }
+  for (const d of [Date.UTC(2026, 11, 23, 20), Date.UTC(2026, 11, 25, 20), Date.UTC(2026, 6, 24, 20), Date.UTC(2027, 0, 1, 2)]) assert.equal(since(d), -1)
+})
+test('Santa calls once at every house with a chimney', () => {
+  const homes = new Set(made.pots.map(f => f.q.id)), seen = round.stops.map(s => s.q.id); assert.ok(homes.size > 40); assert.equal(seen.length, homes.size); assert.deepEqual(new Set(seen), homes)
+  assert.equal(round.at(-1).on, false); assert.equal(round.at(round.end).on, false); assert.equal(round.at(0).left, homes.size); assert.equal(round.at(round.end - 1).left, 0)
+  round.land.forEach((t, i) => { const n = round.at(t); assert.deepEqual([n.on, n.home, n.stay], [true, i, 0]) })
+})
+test('the sleigh never jumps, neither on the way nor where one stretch ends and the next begins', () => {
+  const dt = .05, spot = (t: number) => { const n = round.at(t); return round.point(n.i, n.s) }
+  for (let i = 0; i < 12; i++) { const from = i ? round.land[i - 1] : 0, to = round.land[i] + 40 + round.stops[i].wait; let was = spot(from); for (let t = from + dt; t < to; t += dt) { const p = spot(t), v = Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z) / dt; assert.ok(v < (i ? 21 : 60), `${v.toFixed(1)} m/s at ${t.toFixed(1)} s`); was = p } }
+})
+test('the sleigh stands at its chimney and clears every roof, tree and tower on the way', () => {
+  round.stops.forEach((s, i) => { const p = round.point(i + 1, 0); near(p.x, s.x, .05); near(p.y, s.y, .05); near(p.z, s.z, .05); assert.ok(Math.hypot(s.x - s.flue.x, s.z - s.flue.z) < 7) })
+  for (let i = 1; i < round.legs.length; i++) { const { a, b, L } = round.legs[i], p = round.path(i), n = p.length / 3 - 1; for (let k = 0; k <= n; k++) { const s = k / n * L, own = a && s < 20 ? a.q : b && L - s < 32 ? b.q : undefined, y = made.tops.at(p[k * 3], p[k * 3 + 2], own); assert.ok(p[k * 3 + 1] > y - .3, `leg ${i}, ${s.toFixed(0)} of ${L.toFixed(0)} m: ${p[k * 3 + 1].toFixed(1)} under ${y.toFixed(1)}`) } }
+})
 test('recorded steps stay on the spot, so nobody is carried forward twice', () => {
   const read = (f: string) => readFileSync(new URL(`../public/data/${f}`, import.meta.url)), rigs = JSON.parse(read('rigs.json').toString()) as { clips: { name: string; set: string; frames: number; o: number; joints: number }[] }, bin = read('rigs.bin')
   for (const c of rigs.clips) { const z = Array.from({ length: c.frames }, (_, f) => bin.readInt16LE(c.o + (f * (3 + c.joints * 4) + 2) * 2) / 8000); assert.ok(Math.max(...z) - Math.min(...z) < .25, `${c.set} ${c.name}`) }

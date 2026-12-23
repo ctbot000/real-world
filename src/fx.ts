@@ -5,8 +5,8 @@ import type { Engine, Part } from './engine'
 import type { Town } from './buildings'
 import { hash } from './sim/util.ts'
 
-const DEPTH = /* glsl */`uniform highp sampler2D uDep; float gap(){ float z=texelFetch(uDep,ivec2(gl_FragCoord.xy),0).r; if(isSky(z)) return 1e5; vec3 a=worldAt(gl_FragCoord.xy/uRes,z),b=worldAt(gl_FragCoord.xy/uRes,gl_FragCoord.z); return distance(a,uCam)-distance(b,uCam); }`
-const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); return g }
+export const DEPTH = /* glsl */`uniform highp sampler2D uDep; float gap(){ float z=texelFetch(uDep,ivec2(gl_FragCoord.xy),0).r; if(isSky(z)) return 1e5; vec3 a=worldAt(gl_FragCoord.xy/uRes,z),b=worldAt(gl_FragCoord.xy/uRes,gl_FragCoord.z); return distance(a,uCam)-distance(b,uCam); }`
+export const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); return g }
 export class Fx implements Part {
   fx: THREE.Object3D[] = []; rain: THREE.Mesh; snow: THREE.Mesh; smoke: THREE.Mesh; jets: THREE.Mesh; dep = { value: null as any }; wind = new THREE.Vector3(); puffs: THREE.InstancedBufferAttribute; chim: { x: number; y: number; z: number; s: number }[]; blow = { value: new THREE.Vector4() }
   constructor(public E: Engine, public town: Town) {
