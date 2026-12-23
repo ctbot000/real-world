@@ -54,7 +54,7 @@ async function boot() {
   await step('', 1); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics card let go of the picture', 'This can happen when a device sleeps or runs short of memory.', true) })
   W = (window as any).__world = { E, U, THREE, trees, town, props, grass, actors, look, life, fx, santa, world, cam, sound, ui, gfx, view, step: frame, D, pace, time: (v: number) => world.setTime(v), auto: true, ready: true }
   ui.root.hidden = false; if (dev) intro.remove(); else { intro.classList.add('out'); setTimeout(() => intro.remove(), 1500) }
-  if (at.live) void fetchLive().then(r => { if (world.live) { world.report = r; world.setSky('live', true) } }).catch(() => ui.toast('The weather service did not answer, so the sky is simulated'))
+  ui.wake(); if (at.live) void fetchLive().then(r => { if (world.live) { world.report = r; world.setSky('live', true) } }).catch(() => ui.toast('The weather service did not answer, so the sky is simulated'))
   if (at.santa) ui.santa()
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches || dev || !!at.view; let drift = !still
   const loop = () => {

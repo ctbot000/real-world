@@ -1,6 +1,6 @@
 // Streets, paths and stairs as a graph with shortest routes.
 export type Pt = [number, number]
-export interface NetJson { types: string[]; names: string[]; nodes: number[]; edges: any[]; rail: [number, number, number][]; stops: Record<string, Pt>; ferry: [string, number[]][]; funicular: [string, number[]][]; cable: [string, number[]][]; piers: any[]; poi: [string, string, number, number][]; parking: number[][]; meadow: number[][]; shore: number[][] }
+export interface NetJson { types: string[]; names: string[]; nodes: number[]; edges: any[]; rail: [number, number, number][]; stops: Record<string, Pt>; ferry: [string, number[]][]; funicular: [string, number[]][]; cable: [string, number[]][]; piers: any[]; poi: [string, string, number, number][]; parking: number[][]; meadow: number[][]; shore: number[][]; /** name, line, kind, and how it is covered where it runs underground */ streams: [string, number[], string, string][] }
 export interface Edge { a: number; b: number; type: string; w: number; flags: number; name: string; p: Pt[]; len: number }
 export const TUNNEL = 1, BRIDGE = 2, STEPS = 4, ONEWAY = 8, DRIVE = 16, WALK = 32
 export interface Tree { root: number; prev: Int32Array; via: Int32Array; dist: Float64Array }

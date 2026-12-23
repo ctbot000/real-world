@@ -49,7 +49,7 @@ On 24 December he comes in over the lake at 17:00 Hallstatt time and calls at 40
 | G, F, X, T | Walk, follow somebody, follow Santa Claus, tour |
 | N, P, M, H | Names, photo, sound, hide the controls |
 
-The share button copies a link to the exact view, second and weather.
+The share button copies a link to the exact view, second and weather. Sound starts with your first click, tap or key, because browsers do not allow it earlier; M or the loudspeaker switches it off.
 
 It needs WebGL 2 and a reasonably recent computer or phone. Picture quality adapts by itself and can be set in the About box.
 
@@ -59,13 +59,13 @@ It needs WebGL 2 and a reasonably recent computer or phone. Picture quality adap
 - **Light.** Sky, haze and sunlight come from one physical model of the atmosphere, exposed like a camera. Mountains cast shadows across the valley, clouds cast theirs on the slopes, and fog fills it from the lake up.
 - **Forest.** Trees near you are geometry. The others are pictures taken from 64 directions when the page starts, relit every frame.
 - **A clock and nothing else.** Weather, snow cover, trains and every person's position are functions of the time (`src/sim`). That is why time can run at 600× or jump back to last October, and why a link shows two people the same moment.
-- **Sound** is synthesised: water, wind, birds of the season, church and sleigh bells, rain and thunder.
+- **Sound** comes from 49 field recordings, several of them from the Alps. Each is placed where it belongs: birds in the trees around you in the months and hours when they sing, bells in the towers, water along the streams, engines, hooves and shoes with whoever has them. Distance makes them quieter and duller, the valley answers with an echo, and your ear adapts to loud and quiet places. Only Santa Claus has a synthetic voice.
 
 ```
 src/sim     clock, sun, weather, timetable, street network, people's plans, Santa's round (runs without a browser)
 src         engine, sky, terrain, water, trees, houses, controls
-public/data the valley, 25 MB
-tools       scripts that turn the survey and photographs into public/data
+public/data the valley and its sounds, 31 MB
+tools       scripts that turn the survey, photographs and recordings into public/data
 test        checks of the simulation
 ```
 
@@ -78,7 +78,7 @@ npm run dev
 
 `npm test` checks the simulation, `npm run build` writes the site to `dist`.
 
-`public/data` is in the repository, so rebuilding it is optional. It needs Python with `tools/requirements.txt`, Node, Chrome and about 2 GB:
+`public/data` is in the repository, so rebuilding it is optional. It needs Python with `tools/requirements.txt`, Node, Chrome, FFmpeg and about 2 GB:
 
 ```bash
 RAW_DIR=/absolute/path/to/raw tools/fetch.sh
@@ -96,6 +96,7 @@ Code: MIT. Data: [DATA.md](DATA.md) lists every source, file and licence.
 - Buildings, streets, rails, boats and names: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL
 - Materials: [Poly Haven](https://polyhaven.com), CC0
 - People and animals: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT. Santa Claus and the reindeer start from its gardener and its deer; coat, beard, antlers, harness and sleigh are made in code
+- Sounds: recordings from [radio aporee](https://archive.org/details/radio-aporee-maps) at the Internet Archive and from [Wikimedia Commons](https://commons.wikimedia.org), each with its author and licence in [DATA.md](DATA.md#sounds). Many are CC BY-SA, and the pieces used here stay so
 - Live weather: [Open-Meteo](https://open-meteo.com), CC BY 4.0
 
 This is a hobby project, not an official product of the municipality, the railway or the ferry company. Do not plan a trip with its timetable.

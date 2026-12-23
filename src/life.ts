@@ -16,7 +16,7 @@ import { clamp, hash, mix, noise, rng, smooth as ramp, type Local } from './sim/
 import type { Weather } from './sim/weather.ts'
 import { run, runTime, ferryAt, FERRY_RUN, TRAIN, BUS, clock, nextFerry, nextTrain } from './sim/timetable.ts'
 
-export interface Thing { id: string; kind: string; title: string; sub: string; x: number; y: number; z: number; yaw: number; h: number; r: number; speed: number; person?: Person; more?: string; /** For a camera that follows: the point to look at, how close to be (1 is the usual distance) and from which side, in degrees from behind. */ aim?: [number, number, number]; near?: number; turn?: number }
+export interface Thing { id: string; kind: string; title: string; sub: string; x: number; y: number; z: number; yaw: number; h: number; r: number; speed: number; person?: Person; more?: string; /** footfalls so far, of whoever walks close by */ gait?: number; /** For a camera that follows: the point to look at, how close to be (1 is the usual distance) and from which side, in degrees from behind. */ aim?: [number, number, number]; near?: number; turn?: number }
 interface Road { L: Line; tun: [number, number][] }
 interface Slot { x: number; y: number; z: number; yaw: number; pitch: number; k: number; k2: number }
 interface Loop { L: Line; k: number }
@@ -24,6 +24,8 @@ interface Herd { rig: number; what: string; at: { x: number; z: number; y: numbe
 const PAINTS = [[214, 214, 210], [206, 208, 210], [138, 142, 146], [96, 100, 104], [36, 38, 42], [22, 23, 26], [24, 26, 30], [30, 52, 92], [120, 24, 28], [58, 74, 66], [168, 160, 142], [44, 84, 120]].map(c => rgb(c[0], c[1], c[2]))
 const SHADES = [[24, 26, 30], [30, 44, 78], [120, 26, 34], [40, 76, 62], [196, 186, 160], [88, 92, 98], [26, 26, 28], [150, 60, 40]].map(c => rgb(c[0], c[1], c[2]))
 const TAU = Math.PI * 2, ang = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI
+/** Times a foot has met the ground after `u` rounds of a walking clip: the heels come down a fifth and seven tenths of the way through. */
+const falls = (u: number) => { const n = Math.floor(u), f = u - n; return n * 2 + (f > .2 ? 1 : 0) + (f > .7 ? 1 : 0) }
 const inPoly = (p: Pt[], x: number, z: number) => { let k = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) k = !k; return k }
 const area = (p: Pt[]) => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(a / 2) }
 
@@ -83,7 +85,7 @@ export class Life {
     const mood = this.mood, P = this.people; P.plan(L, mood, this.warm); let n = 0, nv = 0; const wetNow = w.rain > .14 || w.snow > .35, sitOut = w.rain < .22 && w.snow < .1
     for (const p of P.list) {
       if (p.wake > sec && p.wake - sec < 400) { n += p.on; if (!p.res) nv += p.on; continue } const o = P.pose(p, h, sec); p.on = 0; p.wake = 0; if (!o) continue; if (o.clip === 'sit' && !sitOut) continue; p.on = 1; n++; if (!p.res) nv++; const d = Math.hypot(o.x - c.x, o.z - c.z, o.y - c.y); if (d > 520) { p.wake = sec + (d - 440) / 1.7; continue }
-      if (d < 60) this.crowd.push(o); const k = this.look(p); A.put(k, o.x, o.y, o.z, o.yaw, o.clip, o.t, o.clip2, o.t2, o.mix); if (d < 260) O.push({ id: 'p' + p.id, kind: 'person', title: p.name, sub: o.say, x: o.x, y: o.y, z: o.z, yaw: o.yaw, h: (p.child ? 1.2 : 1.75), r: .5, speed: o.speed, person: p, more: p.res ? `${p.age}, lives in Hallstatt` : `${p.age}, visiting from ${p.from}` })
+      if (d < 60) this.crowd.push(o); const k = this.look(p); A.put(k, o.x, o.y, o.z, o.yaw, o.clip, o.t, o.clip2, o.t2, o.mix); if (d < 260) O.push({ id: 'p' + p.id, kind: 'person', title: p.name, sub: o.say, x: o.x, y: o.y, z: o.z, yaw: o.yaw, h: (p.child ? 1.2 : 1.75), r: .5, speed: o.speed, person: p, more: p.res ? `${p.age}, lives in Hallstatt` : `${p.age}, visiting from ${p.from}`, gait: o.walking && d < 40 ? falls(o.t / A.clip(k.rig, o.clip).duration) : undefined })
       const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw); if (wetNow && !p.child && o.clip !== 'sit' && p.seed % 100 < 72 && d < 200) F.put('umbrella', o.x + fx * .12 - fz * .1, o.y + .98 * k.scale, o.z + fz * .12 + fx * .1, o.yaw, .05, .06 * (p.seed % 3 - 1), SHADES[p.seed % 8], 0, 200)
       if (p.dog && A.byKind.dog >= 0) { const s = p.seed & 1 ? 1 : -1, x = o.x + fx * .55 + fz * .5 * s, z = o.z + fz * .55 - fx * .5 * s; A.put({ rig: A.byKind.dog, top: [1, 1, 1], leg: [1, 1, 1], topK: 0, legK: 0, hair: 0, scale: .62 + (p.seed % 7) * .04 }, x, this.floor(x, z), z, o.yaw, o.walking ? 'walk' : 'stand', o.t * 1.25) }
       if (!p.res && p.slot === 0 && p.seed % 5 === 0 && o.walking && p.size < 4 && d < 120) F.put('suitcase', o.x - fx * .5 + fz * .22, o.y, o.z - fz * .5 - fx * .22, Math.atan2(fz, fx), .32, 0, SHADES[p.seed % 7], 0, 120)
@@ -138,6 +140,8 @@ export class Life {
     const open = h > 8.6 && h < 17.3 && L.mo !== 10 && L.mo !== 3; this.ropes.forEach((r, i) => { const T = r.L / 9 + 60, n = Math.floor(h * 3600 / T), t = h * 3600 - n * T, u0 = open ? clamp(t / (r.L / 9)) : 0, u = n % 2 ? 1 - u0 : u0, e = u * u * (3 - 2 * u); for (const k of [0, 1]) { const q = k ? 1 - e : e, s = k ? 4 : -4, dx = (r.b[0] - r.a[0]) / r.L, dz = (r.b[1] - r.a[1]) / r.L, x = mix(r.a[0], r.b[0], q) - dz * s, z = mix(r.a[1], r.b[1], q) + dx * s, y = mix(r.ya, r.yb, q) + (Math.max(0, groundY(x, z) + 24 - mix(r.ya, r.yb, q)) * Math.sin(q * Math.PI)) - 1.3; F.put('gondola', x, y, z, Math.atan2(dz, dx), 0, 0, rgb(208, 56, 38), dark, 9000); this.things.push({ id: `g${i}${k}`, kind: 'gondola', title: 'Dachstein Krippenstein cable car', sub: i ? 'section I' : 'section II', x, y, z, yaw: Math.atan2(dx, dz), h: 3, r: 4, speed: open ? 9 : 0 }) } })
   }
 
+  /** Where a bird on the wing is, and how far round its circle it has come. */
+  wing(b: Life['birds'][0], sec: number) { const t = sec * b.w + b.p; return { x: b.x + (noise(sec / 40, b.p * 99 | 0) - .5) * 90 + Math.cos(t) * b.r, y: b.y + Math.sin(t * .7 + b.p) * b.y * .25, z: b.z + (noise(sec / 40, b.p * 77 | 0) - .5) * 90 + Math.sin(t) * b.r, t } }
   private fauna(L: Local, h: number, sec: number, w: Weather, night: number, snow: number) {
     const A = this.A, c = U.uCam.value, wild = { top: [1, 1, 1] as [number, number, number], leg: [1, 1, 1] as [number, number, number], topK: 0, legK: 0, hair: 0 }
     for (const H of this.herds) {
@@ -150,7 +154,7 @@ export class Life {
         A.put({ ...wild, rig: H.rig, scale: sc }, x, y, z, yaw, clip, t); if (Math.hypot(x - c.x, z - c.z) < 200) this.things.push({ id: `a${H.what}${a.x | 0}${i}`, kind: 'animal', title: H.what, sub: clip === 'walk' ? 'on the move' : clip === 'swim' ? 'gliding along the shore' : clip === 'feed' ? 'looking for food' : clip === 'graze' ? 'grazing' : 'resting', x, y, z, yaw, h: k === 'cow' ? 1.5 : k === 'deer' ? 1.1 : k === 'sheep' ? .8 : .45, r: k === 'cow' ? 1.2 : .45, speed: v })
       }
     }
-    if (night < .55 && w.rain < .4 && w.snow < .3) for (const b of this.birds) { const t = sec * b.w + b.p, wx = (noise(sec / 40, b.p * 99 | 0) - .5) * 90, wz = (noise(sec / 40, b.p * 77 | 0) - .5) * 90, x = b.x + wx + Math.cos(t) * b.r, z = b.z + wz + Math.sin(t) * b.r, y = b.y + Math.sin(t * .7 + b.p) * b.y * .25, s = Math.sign(b.w), g = Math.max(groundY(x, z), 0); if (y < g + 4) continue; const fl = noise(sec / 3.1, b.p * 55 | 0) > .52 ? Math.sin(sec * 15 + b.p) * .55 : .12; this.fleet.put('bird', x, y, z, t + s * Math.PI / 2, .03, s * .42, b.dark ? rgb(24, 24, 28) : rgb(236, 238, 240), fl, 700) }
+    if (night < .55 && w.rain < .4 && w.snow < .3) for (const b of this.birds) { const { x, y, z, t } = this.wing(b, sec), s = Math.sign(b.w), g = Math.max(groundY(x, z), 0); if (y < g + 4) continue; const fl = noise(sec / 3.1, b.p * 55 | 0) > .52 ? Math.sin(sec * 15 + b.p) * .55 : .12; this.fleet.put('bird', x, y, z, t + s * Math.PI / 2, .03, s * .42, b.dark ? rgb(24, 24, 28) : rgb(236, 238, 240), fl, 700) }
   }
 }
 export { ang, nextTrain }
