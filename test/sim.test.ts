@@ -76,3 +76,7 @@ test('people: fewer on a cold wet winter day than on a fine day in July, none at
   const t = town(), count = (h: number) => t.list.filter(p => t.pose(p, h, 0)).length; t.plan(local(instant(2026, 6, 16, 12)), 1, true); const july = count(13); assert.equal(count(3), 0); t.plan(local(instant(2026, 0, 20, 12)), .2, false); assert.ok(count(13) < july * .6, `${count(13)} against ${july}`)
 })
 void DAY
+test('recorded steps stay on the spot, so nobody is carried forward twice', () => {
+  const read = (f: string) => readFileSync(new URL(`../public/data/${f}`, import.meta.url)), rigs = JSON.parse(read('rigs.json').toString()) as { clips: { name: string; set: string; frames: number; o: number; joints: number }[] }, bin = read('rigs.bin')
+  for (const c of rigs.clips) { const z = Array.from({ length: c.frames }, (_, f) => bin.readInt16LE(c.o + (f * (3 + c.joints * 4) + 2) * 2) / 8000); assert.ok(Math.max(...z) - Math.min(...z) < .25, `${c.set} ${c.name}`) }
+})
